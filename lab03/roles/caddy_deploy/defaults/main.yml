@@ -1,0 +1,8 @@
+---
+domain_name: lab03.localhost
+http_port: 18080
+https_port: 18443
+site_root: /srv/lab03
+log:
+  file: /var/log/caddy/access.json
+  level: INFO

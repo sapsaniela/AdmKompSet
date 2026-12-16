@@ -1,0 +1,22 @@
+{
+    http_port {{ http_port }}
+    https_port {{ https_port }}
+    skip_install_trust
+}
+
+{{ domain_name }}:{{ https_port }} {
+    tls internal
+    root * {{ site_root }}
+    file_server
+    header X-Lab-Group "K3339"
+
+    log {
+        output file {{ log.file }}
+        format json
+        level {{ log.level }}
+    }
+}
+
+http://{{ domain_name }}:{{ http_port }} {
+    redir https://{{ domain_name }}:{{ https_port }}{uri} 308
+}

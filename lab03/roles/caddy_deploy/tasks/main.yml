@@ -1,0 +1,76 @@
+---
+- name: Install Caddy from Debian
+  ansible.builtin.apt:
+    name: caddy
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    policy_rc_d: 101
+
+- name: Create the site directory
+  ansible.builtin.file:
+    path: "{{ site_root }}"
+    state: directory
+    mode: "0755"
+
+- name: Deploy the custom page
+  ansible.builtin.copy:
+    src: index.html
+    dest: "{{ site_root }}/index.html"
+    mode: "0644"
+
+- name: Create the log directory
+  ansible.builtin.file:
+    path: "{{ log.file | dirname }}"
+    state: directory
+    owner: caddy
+    group: caddy
+    mode: "0750"
+
+- name: Give Caddy ownership of its access log
+  ansible.builtin.file:
+    path: "{{ log.file }}"
+    state: touch
+    owner: caddy
+    group: caddy
+    mode: "0640"
+    access_time: preserve
+    modification_time: preserve
+
+- name: Render and validate Caddyfile
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/caddy/Caddyfile
+    mode: "0644"
+    validate: /usr/bin/caddy validate --config %s --adapter caddyfile
+  notify: Reload Caddy
+
+- name: Configure Caddy under Supervisor
+  ansible.builtin.copy:
+    src: caddy.conf
+    dest: /etc/supervisor/conf.d/caddy.conf
+    mode: "0644"
+  register: supervisor_config
+
+- name: Register the service
+  ansible.builtin.command: "supervisorctl {{ item }}"
+  loop:
+    - reread
+    - update caddy
+  when: supervisor_config.changed
+
+- name: Check Caddy process status
+  ansible.builtin.command: supervisorctl status caddy
+  register: service_status
+  changed_when: false
+  failed_when: service_status.rc not in [0, 3]
+
+- name: Start Caddy if stopped
+  ansible.builtin.command: supervisorctl start caddy
+  when: "'RUNNING' not in service_status.stdout and 'STARTING' not in service_status.stdout"
+
+- name: Wait for the local admin endpoint
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 2019
+    timeout: 20

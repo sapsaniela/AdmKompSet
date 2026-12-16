@@ -1,0 +1,9 @@
+services:
+  lab:
+    build: ./stand
+    image: netlab03-k3339:bookworm
+    volumes:
+      - .:/lab:ro
+    ports:
+      - "127.0.0.1:18080:18080"
+      - "127.0.0.1:18443:18443"

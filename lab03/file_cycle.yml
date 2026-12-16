@@ -1,0 +1,55 @@
+---
+- name: File lifecycle
+  hosts: my_servers
+  gather_facts: false
+  vars:
+    initial_text: "First version"
+    updated_text: "Updated by Ansible"
+  tasks:
+    - name: Allocate a temporary file
+      ansible.builtin.tempfile:
+        state: file
+        prefix: lab03-
+        suffix: .txt
+      register: sample
+
+    - name: Write and verify both versions
+      block:
+        - name: Write initial contents
+          ansible.builtin.copy:
+            content: "{{ initial_text }}\n"
+            dest: "{{ sample.path }}"
+            mode: "0600"
+
+        - name: Read and check the first version
+          ansible.builtin.command: "cat {{ sample.path }}"
+          register: before
+          changed_when: false
+          failed_when: before.stdout != initial_text
+
+        - name: Replace contents
+          ansible.builtin.copy:
+            content: "{{ updated_text }}\n"
+            dest: "{{ sample.path }}"
+            mode: "0600"
+
+        - name: Read and check the second version
+          ansible.builtin.command: "cat {{ sample.path }}"
+          register: after
+          changed_when: false
+          failed_when: after.stdout != updated_text
+      always:
+        - name: Delete the temporary file
+          ansible.builtin.file:
+            path: "{{ sample.path }}"
+            state: absent
+
+    - name: Inspect the path after deletion
+      ansible.builtin.stat:
+        path: "{{ sample.path }}"
+      register: final_state
+
+    - name: Confirm the file is absent
+      ansible.builtin.assert:
+        that: "not final_state.stat.exists"
+        success_msg: "{{ before.stdout }} -> {{ after.stdout }}; file absent"
